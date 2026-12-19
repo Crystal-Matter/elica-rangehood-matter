@@ -1,7 +1,4 @@
-module Elica::Rangehood
-  VERSION = "0.1.0"
-end
+require "./elica_rangehood"
+require "./elica_rangehood/cli"
 
-require "./elica-rangehood-matter/*"
-
-Elica::Rangehood::CLI.run
+exit Elica::Rangehood::CLI.run

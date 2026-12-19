@@ -1,6 +1,10 @@
-/docs/
-/lib/
 /bin/
-/tmp/
-/.shards/
-*.dwarf
+/lib/
+/data/
+/docs/
+/config.yaml
+/config.yml
+/.env
+/.env.*
+/matter-data/*
+!/matter-data/.keep

@@ -19,12 +19,12 @@ class Elica::Rangehood::Control
   getter repeats : Int32
   getter code_bits : Int32
 
-  DEFAULT_REPEATS      = ENV["REPEATS"]?.try(&.to_i) || 5
-  DEFAULT_CODE_BITS    = ENV["CODE_BITS"]?.try(&.to_i) || 18
-  DEFAULT_TOGGLE_LIGHT = ENV["TOGGLE_LIGHT"]? || "00 00 00 00 00 01 FE B5"
-  DEFAULT_FAN_UP       = ENV["FAN_UP"]? || "00 00 00 00 00 01 FE 97"
-  DEFAULT_FAN_DOWN     = ENV["FAN_DOWN"]? || "00 00 00 00 00 01 FE 90"
-  DEFAULT_FAN_OFF      = ENV["FAN_OFF"]? || "00 00 00 00 00 01 FE 95"
+  DEFAULT_REPEATS      =  5
+  DEFAULT_CODE_BITS    = 18
+  DEFAULT_TOGGLE_LIGHT = "00 00 00 00 00 01 FE B5"
+  DEFAULT_FAN_UP       = "00 00 00 00 00 01 FE 97"
+  DEFAULT_FAN_DOWN     = "00 00 00 00 00 01 FE 90"
+  DEFAULT_FAN_OFF      = "00 00 00 00 00 01 FE 95"
 
   @toggle_light : CAME::Frame
   @fan_up : CAME::Frame

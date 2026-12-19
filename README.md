@@ -1,7 +1,8 @@
 # elica-rangehood-matter
 
-`elica-rangehood-matter` emulates a 433MHz remote control for Elica range hoods.
-It transmits OOK/ASK RF packets through a CC1101 connected to Raspberry Pi SPI and is designed to be exposed through Matter for iOS/Home control.
+Bridge Elica rangehoods to a Matter controller. The bridge emulates the rangehood's 433 MHz remote: it transmits the remote's button codes through a CC1101 radio wired to a Raspberry Pi's SPI pins. Each rangehood becomes two Matter devices, a fan with four speeds and a light. It runs on its own with Docker Compose, or under [matter-manager](https://github.com/Crystal-Matter/matter-manager). [Crystal Matter](https://github.com/Crystal-Matter/matter)
+
+The remote is one way, so the bridge can't read the rangehood. It shows what it last sent, and keeps that across restarts. If someone uses the rangehood's own buttons or remote, the bridge is out of step with it. Use the same buttons to put the rangehood back to what the home app shows.
 
 ## Hardware
 
@@ -34,200 +35,180 @@ Notes:
 
 ## Prerequisites
 
-Enable SPI on Raspberry Pi:
+Enable SPI on the Raspberry Pi:
 
-```bash
+```sh
 sudo raspi-config nonint do_spi 0
 sudo reboot
 ```
 
-Verify SPI device is present after reboot:
+After the reboot, check the device is there and note the group that owns it:
 
-```bash
+```sh
 ls -l /dev/spidev0.0
+getent group spi
 ```
-
-## Build
-
-```bash
-shards install
-shards build --production --release --error-trace
-```
-
-The executable will be at `./bin/rangehood`.
-Replay tool executable: `./bin/replay_toggle`.
-
-## Usage
-
-This will launch the matter service
-
-```bash
-./bin/rangehood
-```
-
-Run hardware diagnostics and exit:
-
-```bash
-./bin/rangehood --hardware-test
-```
-
-Send inverted waveform polarity (for RF A/B testing):
-
-```bash
-./bin/rangehood --invert-waveform
-```
-
-Override RF carrier frequency (Hz):
-
-```bash
-./bin/rangehood --rf-frequency=433657070
-```
-
-Override waveform symbol duration and packet bit order (for TX A/B testing):
-
-```bash
-./bin/rangehood --rf-symbol-us=80 --rf-bit-order=msb
-```
-
-Transmit high-duty RF carrier packets for sniffer verification and exit:
-
-```bash
-./bin/rangehood --rf-carrier-test-seconds=10
-```
-
-Replay the reference working toggle frames extracted from capture files:
-
-```bash
-./bin/replay_toggle
-```
-
-Replay options:
-
-```bash
-./bin/replay_toggle --rf-frequency=433920000 --rf-symbol-us=333 --rf-bit-order=msb --replay-count=2
-```
-
-By default this tool reads:
-
-- `captures/Raw_light_toggle.sub` (raw source frames)
-- `captures/Light_toggle.sub` (decoded CAME key/bit width used to select matching frames)
-
-The hardware test prints each initialization step, verifies CC1101 chip identity (`PARTNUM`/`VERSION`), validates CC1101 register readback, validates CAME frame parsing, sends a short diagnostic RF packet, and exits with:
-
-- `0` on success (`[PASS]`)
-- `1` on failure (`[FAIL]` with stack trace lines)
 
 ## Configuration
 
-Environment variables:
+Copy `config.example.yaml` to `config.yaml`. A rangehood that uses the same codes as mine needs only an ID and a name:
 
-- `SPI_DEVICE` (default: `/dev/spidev0.0`)
-- `SPI_SPEED_HZ` (default: `50000`)
-- `RF_FREQUENCY_HZ` (default: `433920000`)
-- `RF_SYMBOL_US` (default: `333`)
-- `RF_BIT_ORDER` (default: `msb`, supported: `msb`, `lsb`)
-- `RF_CARRIER_TEST_SECONDS` (default: `0`, disabled)
-- `REFERENCE_RAW_CAPTURE` (default: `captures/Raw_light_toggle.sub`, replay tool only)
-- `REFERENCE_KEY_CAPTURE` (default: `captures/Light_toggle.sub`, replay tool only)
-- `REPLAY_COUNT` (default: `1`, replay tool only)
-- `REPEATS` (default: `5`)
-- `CODE_BITS` (default: `18`)
-- `TOGGLE_LIGHT` (default: `00 00 00 00 00 01 FE B5`)
-- `FAN_UP` (default: `00 00 00 00 00 01 FE 97`)
-- `FAN_DOWN` (default: `00 00 00 00 00 01 FE 90`)
-- `FAN_OFF` (default: `00 00 00 00 00 01 FE 95`)
-- `MATTER_STORAGE_FILE` (default: `data/elica_rangehood_matter_storage.yml`)
-
-  Matter 0.2 changed the storage format. Convert a device commissioned by an earlier build once,
-  offline, and it stays paired:
-
-  ```shell
-  bin/matter-storage migrate --from legacy:data/elica_rangehood_matter_storage.json \
-                             --to yaml:data/elica_rangehood_matter_storage.yml
-  ```
-- `LOG_LEVEL` (default: `info`)
-- `INVERT_WAVEFORM` (default: `false`)
-
-Use `LOG_LEVEL=debug` when troubleshooting RF transmission to see packet-level logs from `Control`, `WavePlayer`, and `CC1101`.
-Action logs include `polarity=normal|inverted` for each Matter-triggered transmit.
-
-Example:
-
-```bash
-SPI_DEVICE=/dev/spidev0.0 SPI_SPEED_HZ=50000 REPEATS=6 ./bin/rangehood
+```yaml
+rangehood:
+  - id: "kitchen"
+    name: "Rangehood"
 ```
 
-Practical RF tuning matrix (one toggle capture per row):
+For other models, capture each button with a Flipper Zero and enter the keys it shows:
 
-```bash
-RF_FREQUENCY_HZ=433920000 RF_SYMBOL_US=333 RF_BIT_ORDER=msb ./bin/rangehood
-RF_FREQUENCY_HZ=433920000 RF_SYMBOL_US=333 RF_BIT_ORDER=lsb ./bin/rangehood
-RF_FREQUENCY_HZ=433657070 RF_SYMBOL_US=333 RF_BIT_ORDER=msb ./bin/rangehood
-RF_FREQUENCY_HZ=433920000 RF_SYMBOL_US=111 RF_BIT_ORDER=msb ./bin/rangehood
+```yaml
+rangehood:
+  - id: "kitchen"
+    name: "Rangehood"
+    repeats: 5
+    code_bits: 18
+    toggle_light: "00 00 00 00 00 01 FE B5"
+    fan_up: "00 00 00 00 00 01 FE 97"
+    fan_down: "00 00 00 00 00 01 FE 90"
+    fan_off: "00 00 00 00 00 01 FE 95"
+radio:
+  frequency_hz: 433920000
 ```
 
-## Docker
+| Rangehood field | Default | Purpose |
+| --- | --- | --- |
+| `id` | Required | Identifies the rangehood to home apps and is never shown. Lower case letters, digits, `_` or `-`. A new ID is a new rangehood |
+| `name` | Required | The fan's name in home apps. The light is named with ` Light` added. At most 26 bytes |
+| `repeats` | `5` | How many times each button press is transmitted |
+| `code_bits` | `18` | Bits in each CAME code |
+| `toggle_light` | `00 00 00 00 00 01 FE B5` | The light button's code, in hex |
+| `fan_up` | `00 00 00 00 00 01 FE 97` | The fan up button's code |
+| `fan_down` | `00 00 00 00 00 01 FE 90` | The fan down button's code |
+| `fan_off` | `00 00 00 00 00 01 FE 95` | The fan off button's code |
 
-Build the image:
+| Radio field | Default | Purpose |
+| --- | --- | --- |
+| `spi_speed_hz` | `50000` | SPI clock speed |
+| `frequency_hz` | `433920000` | Carrier frequency |
+| `symbol_us` | `333` | Length of one waveform symbol, in microseconds |
+| `bit_order` | `msb` | Packet bit order, `msb` or `lsb` |
+| `invert` | `false` | Invert the waveform's levels |
 
-```bash
-docker build -t elica-rangehood-matter .
-# OR
-docker buildx build --platform linux/arm64 --tag stakach/rangehood:latest --push .
-```
+All the rangehoods share the one radio. Restart the bridge after editing the config.
 
-Run the container:
+### Matter devices
 
-```bash
-docker run --rm \
-  --network host \
-  --device /dev/spidev0.0:/dev/spidev0.0 \
-  -v "$(pwd)/data:/data" \
-  -e MATTER_STORAGE_FILE=/data/elica_rangehood_matter_storage.yml \
-  elica-rangehood-matter
-```
+Endpoint 0 is the Matter root and endpoint 1 is the bridge aggregator. The first rangehood's fan is endpoint 2 and its light is endpoint 3. Endpoint numbers are kept in Matter state, so a rangehood keeps its devices when it's renamed or the config is reordered.
 
-Run only the hardware diagnostics in Docker (recommended first when debugging startup):
+- **Fan.** Percentages round up to the next quarter, so 1-25% is speed 1 and 76-100% is speed 4. Low, Medium and High are speeds 1, 2 and 4. Switching the fan on returns it to the speed it last ran at.
+- **Light.** The remote has one light button, so the bridge presses it whenever the light should change.
 
-```bash
-docker run --rm \
-  --network host \
-  --device /dev/spidev0.0:/dev/spidev0.0 \
-  -v "$(pwd)/data:/data" \
-  -e MATTER_STORAGE_FILE=/data/elica_rangehood_matter_storage.yml \
-  -e LOG_LEVEL=debug \
-  elica-rangehood-matter --hardware-test
-```
+The devices respond while the radio is set up. If the radio can't be found, or a transmission fails, they stop responding and changes are refused. The bridge sets the radio up again every 30 seconds.
 
-If the container exits immediately, this mode will show which initialization step failed.
+## Docker Compose
 
-Or with compose:
+Run these commands on the Raspberry Pi, on the same LAN as the Matter controller.
 
-```bash
+Compose mounts `./config.yaml` read-only, stores Matter state in `./matter-data/` and passes the SPI device to the container. Host networking provides Matter UDP and multicast DNS.
+
+Compose runs as UID and GID 1000 by default, with the SPI device's group added. Set these in `.env` if yours differ:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `SPI_DEVICE` | `/dev/spidev0.0` | The SPI device the CC1101 is wired to |
+| `SPI_GID` | `999` | The ID of the group that owns it, from `getent group spi` |
+| `MATTER_UID`, `MATTER_GID` | `1000` | The account the bridge runs as, which needs to read `config.yaml` and write to `matter-data/` |
+| `MATTER_PORT` | `5540` | The Matter UDP port |
+| `LOG_LEVEL` | `info` | `debug` logs every packet sent to the radio |
+
+```sh
+docker compose pull
 docker compose up -d
+docker compose logs -f elica-rangehood-matter
 ```
+
+To build locally, uncomment `build: .` in `docker-compose.yml` and run `docker compose up -d --build`.
+
+Use the manual pairing code or QR payload printed on first start to add the bridge to your Matter controller. The bridge uses the Crystal Matter development attestation identity.
+
+### Check the radio
+
+Run the hardware test before pairing, with the bridge stopped. It checks the CC1101's identity and registers, then sends three test patterns and the first rangehood's light code, so the light toggles once.
+
+```sh
+docker compose run --rm elica-rangehood-matter --hardware-test
+```
+
+It ends with `[PASS]` and exit code 0, or `[FAIL]` and the step that failed with exit code 1. A permission error opening the SPI device means `SPI_GID` doesn't match the device's group.
+
+To transmit a steady carrier for a receiver or spectrum analyser to find:
+
+```sh
+docker compose run --rm elica-rangehood-matter --carrier-test 10
+```
+
+### With matter-manager
+
+Add the bridge in the manager from `Crystal-Matter/elica-rangehood-matter`. The manager fills in the settings form from `config.schema.json`, and asks for `SPI_DEVICE` and `SPI_GID`. The manager must run on the Raspberry Pi the radio is wired to.
+
+### Upgrading from 0.1
+
+Version 0.1 was a single Matter device with a fixed pairing code, configured through environment variables. This version is a bridge, which home apps see as a different device:
+
+1. Remove the old rangehood from your home app.
+2. Move the settings from `.env` into `config.yaml`. `SPI_DEVICE` stays in `.env`.
+3. Start the bridge and pair it with the code it prints. The old `data/` directory isn't used.
+
+### Back up or move the bridge
+
+Stop the bridge before backing up `matter-data/`. Copy that directory and `config.yaml` to the new host, then check ownership before starting Compose. Keep the backup private because it contains Matter pairing keys.
+
+### Publish the Docker image
+
+CI publishes the image after every push to `main` that passes the checks. It needs two settings in the GitHub repository, and skips publishing until the variable is set:
+
+- a `DOCKERHUB_USERNAME` variable, the Docker Hub account that owns `stakach/elica-rangehood-matter`
+- a `DOCKERHUB_TOKEN` secret, a Docker Hub access token for that account with read and write access
+
+To publish by hand, sign in to Docker Hub, then run `./scripts/publish-image.sh`. It builds statically linked binaries for `linux/amd64` and `linux/arm64` and publishes both as `stakach/elica-rangehood-matter:latest`.
+
+## Run locally
+
+Requires Crystal 1.22 or later and OpenSSL.
+
+```sh
+shards install
+shards build elica-rangehood-matter
+bin/elica-rangehood-matter
+```
+
+| Environment variable | Default |
+| --- | --- |
+| `ELICA_CONFIG_FILE` | `config.yaml` |
+| `SPI_DEVICE` | `/dev/spidev0.0` |
+| `MATTER_STORAGE_FILE` | `data/elica-rangehood-matter.yml` |
+| `MATTER_PORT` | `5540` |
+| `LOG_LEVEL` | `info` |
+
+### Replay a capture
+
+`replay_toggle` transmits the frames from a Flipper Zero raw capture, to compare against the bridge's own encoding:
+
+```sh
+shards build replay_toggle
+bin/replay_toggle --rf-frequency=433920000 --rf-symbol-us=333 --rf-bit-order=msb --replay-count=2
+```
+
+It reads `captures/Raw_light_toggle.sub` for the raw frames and `captures/Light_toggle.sub` for the decoded key, and takes `SPI_DEVICE`, `SPI_SPEED_HZ`, `REFERENCE_RAW_CAPTURE` and `REFERENCE_KEY_CAPTURE` from the environment.
 
 ## Development
 
-Run tests:
-
-```bash
+```sh
+shards install
+shards build ameba
+bin/ameba
 crystal spec
 ```
-
-Run linter:
-
-```bash
-./bin/ameba
-```
-
-## Contributing
-
-1. Fork it (<https://github.com/Crystal-Matter/elica-rangehood-matter/fork>)
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Add some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create a new Pull Request
 
 ## Contributors
 

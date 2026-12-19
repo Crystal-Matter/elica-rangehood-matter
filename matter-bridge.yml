@@ -1,0 +1,22 @@
+# Describes the bridge to matter-manager, https://github.com/Crystal-Matter/matter-manager
+name: elica-rangehood-matter
+title: Elica rangehoods
+description: Elica rangehoods with a 433 MHz remote, driven by a CC1101 radio wired to the server's SPI pins
+image: stakach/elica-rangehood-matter:latest
+compose: docker-compose.yml
+service: elica-rangehood-matter
+config:
+  file: config.yaml
+  example: config.example.yaml
+  schema: config.schema.json
+env:
+  - name: SPI_DEVICE
+    description: The SPI device the CC1101 is wired to, /dev/spidev0.0 for chip select 0 on a Raspberry Pi
+    default: /dev/spidev0.0
+  - name: SPI_GID
+    description: The ID of the group that owns the SPI device, the third field of `getent group spi`
+    default: "999"
+storage: matter-data
+matter:
+  port_env: MATTER_PORT
+  default_port: 5540

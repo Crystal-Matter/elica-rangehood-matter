@@ -350,10 +350,10 @@ class CC1101
   def transmit(data : Slice(UInt8))
     raise "TX data too large: #{data.size} bytes (max 64)" if data.size > 64
 
-    Log.debug {
+    Log.debug do
       hex = data.map(&.to_s(16).upcase.rjust(2, '0')).join(' ')
       "cc1101 tx start bytes=#{data.size} data=#{hex}"
-    }
+    end
 
     idle
     strobe(SFTX)

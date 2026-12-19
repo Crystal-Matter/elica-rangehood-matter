@@ -1,10 +1,10 @@
 require "option_parser"
 require "log"
 
-require "./elica-rangehood-matter/spi_device"
-require "./elica-rangehood-matter/cc1101"
-require "./elica-rangehood-matter/waveform_player"
-require "./elica-rangehood-matter/raw_capture"
+require "./elica_rangehood/spi_device"
+require "./elica_rangehood/cc1101"
+require "./elica_rangehood/waveform_player"
+require "./elica_rangehood/raw_capture"
 
 private struct Config
   property spi_device : String
@@ -30,15 +30,13 @@ private struct Config
   end
 
   private def parse_bit_order(value : String?) : WavePlayer::BitOrder?
-    return nil unless value
+    return unless value
 
     case value.downcase
     when "msb", "msb-first", "msb_first"
       WavePlayer::BitOrder::MsbFirst
     when "lsb", "lsb-first", "lsb_first"
       WavePlayer::BitOrder::LsbFirst
-    else
-      nil
     end
   end
 end
@@ -85,8 +83,6 @@ OptionParser.parse do |opts|
                WavePlayer::BitOrder::MsbFirst
              when "lsb", "lsb-first", "lsb_first"
                WavePlayer::BitOrder::LsbFirst
-             else
-               nil
              end
     raise OptionParser::InvalidOption.new("--rf-bit-order must be one of: msb, lsb") unless parsed
     config.rf_bit_order = parsed

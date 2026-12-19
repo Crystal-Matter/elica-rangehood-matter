@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Elica rangehoods",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rangehood"
+  ],
+  "properties": {
+    "rangehood": {
+      "title": "Rangehoods",
+      "description": "Each rangehood becomes two Matter devices, a fan and a light. The remote is one way, so the bridge shows what it last sent",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "title": "ID",
+            "description": "Identifies the rangehood to home apps and is never shown. Lower case letters, digits, '_' or '-'. Keep it the same when you rename the rangehood, a new ID is a new rangehood",
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "name": {
+            "title": "Name",
+            "description": "Shown in home apps for the fan, and with ' Light' added for the light. At most 26 bytes",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 26
+          },
+          "repeats": {
+            "title": "Repeats",
+            "description": "How many times each button press is transmitted",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 5
+          },
+          "code_bits": {
+            "title": "Code length",
+            "description": "Bits in each CAME code",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 18
+          },
+          "toggle_light": {
+            "title": "Light button code",
+            "description": "Hex, as a Flipper Zero shows the key. Spaces are allowed",
+            "type": "string",
+            "pattern": "^[0-9a-fA-F ]+$",
+            "default": "00 00 00 00 00 01 FE B5"
+          },
+          "fan_up": {
+            "title": "Fan up button code",
+            "type": "string",
+            "pattern": "^[0-9a-fA-F ]+$",
+            "default": "00 00 00 00 00 01 FE 97"
+          },
+          "fan_down": {
+            "title": "Fan down button code",
+            "type": "string",
+            "pattern": "^[0-9a-fA-F ]+$",
+            "default": "00 00 00 00 00 01 FE 90"
+          },
+          "fan_off": {
+            "title": "Fan off button code",
+            "type": "string",
+            "pattern": "^[0-9a-fA-F ]+$",
+            "default": "00 00 00 00 00 01 FE 95"
+          }
+        }
+      }
+    },
+    "radio": {
+      "title": "Radio",
+      "description": "How the CC1101 transmits. The defaults suit the Elica remote",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spi_speed_hz": {
+          "title": "SPI speed (Hz)",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 10000000,
+          "default": 50000
+        },
+        "frequency_hz": {
+          "title": "Frequency (Hz)",
+          "description": "Within 300-348, 387-464 or 779-928 MHz",
+          "type": "integer",
+          "minimum": 300000000,
+          "maximum": 928000000,
+          "default": 433920000
+        },
+        "symbol_us": {
+          "title": "Symbol length (microseconds)",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 10000,
+          "default": 333
+        },
+        "bit_order": {
+          "title": "Bit order",
+          "type": "string",
+          "enum": [
+            "msb",
+            "lsb"
+          ],
+          "default": "msb"
+        },
+        "invert": {
+          "title": "Invert the waveform",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}

@@ -1,31 +1,34 @@
 services:
   elica-rangehood-matter:
-    build: .
-    # image: stakach/rangehood:latest
-    container_name: elica-rangehood-matter
+    container_name: elica-rangehood
+    image: stakach/elica-rangehood-matter:latest
+    # build: .
     network_mode: host
     restart: unless-stopped
+    user: "${MATTER_UID:-1000}:${MATTER_GID:-1000}"
+    # the group that owns the SPI device on the host, `getent group spi`
+    group_add:
+      - "${SPI_GID:-999}"
     devices:
-      - ${SPI_DEVICE:-/dev/spidev0.0}:${SPI_DEVICE:-/dev/spidev0.0}
-    volumes:
-      - ./data:/data
-      - ./captures:/captures:ro
+      - "${SPI_DEVICE:-/dev/spidev0.0}:/dev/spidev0.0"
     environment:
-      SPI_DEVICE: ${SPI_DEVICE:-/dev/spidev0.0}
-      SPI_SPEED_HZ: ${SPI_SPEED_HZ:-50000}
-      RF_FREQUENCY_HZ: ${RF_FREQUENCY_HZ:-433920000}
-      RF_SYMBOL_US: ${RF_SYMBOL_US:-333}
-      RF_BIT_ORDER: ${RF_BIT_ORDER:-msb}
-      REPEATS: ${REPEATS:-5}
-      CODE_BITS: ${CODE_BITS:-18}
-      TOGGLE_LIGHT: ${TOGGLE_LIGHT:-00 00 00 00 00 01 FE B5}
-      FAN_UP: ${FAN_UP:-00 00 00 00 00 01 FE 97}
-      FAN_DOWN: ${FAN_DOWN:-00 00 00 00 00 01 FE 90}
-      FAN_OFF: ${FAN_OFF:-00 00 00 00 00 01 FE 95}
-      MATTER_STORAGE_FILE: ${MATTER_STORAGE_FILE:-/data/elica_rangehood_matter_storage.yml}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MATTER_PORT: "${MATTER_PORT:-5540}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+    # at most 5 MB of output, servers often run from SD cards
     logging:
-      driver: json-file
+      driver: local
       options:
-        max-size: "10mb"
-        max-file: "1"
+        max-size: "2500k"
+        max-file: "2"
+    volumes:
+      - type: bind
+        source: ./config.yaml
+        target: /app/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./matter-data
+        target: /data
+        bind:
+          create_host_path: false
